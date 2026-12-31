@@ -941,6 +941,17 @@
         </div>
       </div>
       <div class="pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[var(--muted-foreground)] font-medium">Cloud Database Sync (Postgres)</span>
+          <span id="cloud-status-badge" class="font-semibold text-[var(--muted-foreground)]">Local Only</span>
+        </div>
+        <input id="cloud-sync-id" type="text" placeholder="Enter private Vault Sync ID (4+ chars)" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono" />
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-cloud-push" type="button" class="px-3 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Push to Cloud</button>
+          <button id="btn-cloud-pull" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold">Pull from Cloud</button>
+        </div>
+      </div>
+      <div class="pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
         <div class="text-[var(--muted-foreground)] font-medium">Vault Data &amp; Backups</div>
         <div class="flex flex-wrap gap-2">
           <button id="btn-export-csv" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold">Export CSV</button>
@@ -1047,7 +1058,9 @@
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shadow-lg toast-anim"></div>
 
-  <script>
+  <script type="module">
+    import { Binder, PokemonCard, GradedSlab, createCardModel, GradingSubmission, CenteringProfile, VaultRepository } from "./src/models.js";
+
     (() => {
       "use strict";
 
@@ -1386,25 +1399,23 @@
         return { status: "verified", certNumber: clean, preset, subject: preset.name, grade, pop, message: `Verified ${grade} · Pop ${pop}`, source: "Demo Registry" };
       }
 
+      const repo = new VaultRepository(STORAGE_KEY);
+      let cloudConfigured = false;
+      let cloudSyncTimer = null;
       let state = loadState();
+
       function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return defaultState();
-          const parsed = JSON.parse(raw);
-          if (!parsed || !Array.isArray(parsed.cards) || !Array.isArray(parsed.binders)) {
-            return defaultState();
-          }
-          return Object.assign(defaultState(), parsed);
-        } catch {
-          return defaultState();
-        }
+        return repo.loadLocal(defaultState);
       }
+
       function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch {
-          // ignore storage quota errors
+        state = repo.hydrate(state);
+        repo.saveLocal(state);
+        if (cloudConfigured && state.cloudSyncId && state.cloudSyncId.length >= 4) {
+          clearTimeout(cloudSyncTimer);
+          cloudSyncTimer = setTimeout(() => {
+            repo.pushToCloud(state.cloudSyncId, state).catch(() => {});
+          }, 900);
         }
       }
 
@@ -3684,11 +3695,48 @@
         ["roi-raw", "roi-fee", "roi-g9", "roi-g10"].forEach((id) => $(id).addEventListener("input", renderRoiOutput));
         ["event-search", "event-type", "event-company"].forEach((id) => $(id).addEventListener("input", renderEventsGrid));
 
-        // Privacy Lock
-        $("btn-privacy").addEventListener("click", () => {
+        // Privacy Lock & Cloud DB Sync
+        $("btn-privacy").addEventListener("click", async () => {
           $("pin-input").value = state.pin || "";
           $("psa-token-input").value = state.psaToken || "";
+          $("cloud-sync-id").value = state.cloudSyncId || "";
           $("modal-privacy").classList.remove("hidden");
+          const st = await repo.checkCloudStatus();
+          cloudConfigured = Boolean(st.configured);
+          const badge = $("cloud-status-badge");
+          badge.textContent = cloudConfigured ? "Postgres Connected ✓" : "Local Only (Set DATABASE_URL)";
+          badge.className = `font-semibold ${cloudConfigured ? "text-[var(--success)]" : "text-[var(--muted-foreground)]"}`;
+        });
+        $("btn-cloud-push").addEventListener("click", async () => {
+          const syncId = $("cloud-sync-id").value.trim();
+          if (syncId.length < 4) return toast("Enter a Vault Sync ID (4+ characters)");
+          state.cloudSyncId = syncId;
+          saveState();
+          try {
+            const res = await repo.pushToCloud(syncId, state);
+            if (!res.configured) return toast("DATABASE_URL not set on Vercel yet");
+            cloudConfigured = true;
+            toast("Vault pushed to Postgres ✓");
+          } catch (err) {
+            toast(err.message || "Cloud push failed");
+          }
+        });
+        $("btn-cloud-pull").addEventListener("click", async () => {
+          const syncId = $("cloud-sync-id").value.trim();
+          if (syncId.length < 4) return toast("Enter a Vault Sync ID (4+ characters)");
+          try {
+            const res = await repo.pullFromCloud(syncId);
+            if (!res.configured) return toast("DATABASE_URL not set on Vercel yet");
+            state = repo.hydrate({ ...defaultState(), ...res.data, cloudSyncId: syncId });
+            repo.saveLocal(state);
+            cloudConfigured = true;
+            updateHeader();
+            switchTab(state.activeTab || "collection");
+            $("modal-privacy").classList.add("hidden");
+            toast("Vault pulled from Postgres ✓");
+          } catch (err) {
+            toast(err.message || "Cloud pull failed");
+          }
         });
         $("btn-save-psa-token").addEventListener("click", () => {
           state.psaToken = $("psa-token-input").value.trim();
