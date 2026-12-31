@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE NOT NULL,
   display_name TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
+  auth_provider TEXT NOT NULL DEFAULT 'password',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

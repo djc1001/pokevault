@@ -937,6 +937,20 @@
           <input id="auth-password" type="password" placeholder="Password (6+ characters)" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]" />
           <p id="auth-error" class="hidden text-[var(--error)] font-medium"></p>
           <button id="btn-auth-submit" type="button" class="w-full py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition">Sign In</button>
+          <div class="flex items-center gap-2 text-[var(--muted-foreground)]">
+            <div class="h-px flex-1 bg-[var(--border)]"></div>
+            <span>or</span>
+            <div class="h-px flex-1 bg-[var(--border)]"></div>
+          </div>
+          <button id="btn-google-sso" type="button" class="w-full py-2 rounded-full bg-[var(--card)] border border-[var(--border)] font-semibold hover:bg-[var(--secondary)] transition flex items-center justify-center gap-2">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
         </div>
 
         <!-- Signed-In Profile View -->
@@ -1090,7 +1104,7 @@
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shadow-lg toast-anim"></div>
 
   <script type="module">
-    import { Binder, PokemonCard, GradedSlab, createCardModel, GradingSubmission, CenteringProfile, VaultRepository } from "./src/models.js";
+    import { Binder, PokemonCard, GradedSlab, createCardModel, GradingSubmission, CenteringProfile, UserAccount, VaultRepository } from "./src/models.js";
 
     (() => {
       "use strict";
@@ -3937,11 +3951,71 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
 
+      async function handleGoogleSsoHash() {
+        const hash = window.location.hash || "";
+        if (!hash.includes("sso_token=") && !hash.includes("sso_error=")) return;
+        const params = new URLSearchParams(hash.slice(1));
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+
+        const ssoErr = params.get("sso_error");
+        if (ssoErr) {
+          toast(ssoErr);
+          return;
+        }
+        const token = params.get("sso_token");
+        const id = params.get("sso_id");
+        const email = params.get("sso_email");
+        const displayName = params.get("sso_name");
+        if (!token || !id) return;
+
+        const acct = new UserAccount({ id, email, displayName, token });
+        cloudConfigured = true;
+        try {
+          const cloud = await repo.pullFromCloud("", acct.token);
+          state = repo.hydrate({ ...defaultState(), ...cloud.data, account: acct });
+          toast(`Signed in with Google as ${acct.displayName} — vault synced ✓`);
+        } catch (err) {
+          if (err.status === 404) {
+            state = repo.hydrate({ ...defaultState(), account: acct });
+            await repo.pushToCloud("", state, acct.token).catch(() => {});
+            toast(`Signed in with Google as ${acct.displayName} ✓`);
+          } else {
+            state.account = acct;
+            toast(err.message || "Signed in with Google");
+          }
+        }
+        repo.saveLocal(state);
+        updateHeader();
+        switchTab(state.activeTab || "collection");
+      }
+
       // Boot
       bindEvents();
+      $("btn-google-sso").addEventListener("click", async () => {
+        try {
+          const res = await fetch("/api/auth");
+          const info = await res.json();
+          if (!info.configured) {
+            const errEl = $("auth-error");
+            errEl.textContent = "Database not configured (set DATABASE_URL on Vercel).";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          if (!info.googleEnabled) {
+            const errEl = $("auth-error");
+            errEl.textContent = `Set GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Vercel. Redirect URI: ${window.location.origin}/api/auth?action=google_callback`;
+            errEl.classList.remove("hidden");
+            return;
+          }
+          window.location.href = "/api/auth?action=google_start";
+        } catch {
+          toast("Could not reach /api/auth");
+        }
+      });
       updateHeader();
       if (state.locked && state.pin) $("lock-overlay").classList.remove("hidden");
       switchTab(state.activeTab || "collection");
+      handleGoogleSsoHash();
     })();
   </script>
 </body>
