@@ -236,6 +236,33 @@ export class GradingSubmission {
   }
 }
 
+export class UserAccount {
+  constructor({ id = "", email = "", displayName = "", token = "" } = {}) {
+    this.id = id;
+    this.email = email;
+    this.displayName = displayName;
+    this.token = token;
+  }
+
+  isAuthenticated() {
+    return Boolean(this.id && this.token);
+  }
+
+  initials() {
+    const src = (this.displayName || this.email || "U").trim();
+    return src.slice(0, 2).toUpperCase();
+  }
+
+  toJSON() {
+    return {
+      id: this.id,
+      email: this.email,
+      displayName: this.displayName,
+      token: this.token
+    };
+  }
+}
+
 export class VaultRepository {
   constructor(storageKey = "pokefolio_vault_v1") {
     this.storageKey = storageKey;
@@ -258,6 +285,7 @@ export class VaultRepository {
   hydrate(raw) {
     return {
       ...raw,
+      account: new UserAccount(raw.account || {}),
       binders: (raw.binders || []).map((b) => new Binder(b)),
       cards: (raw.cards || []).map((c) => createCardModel(c)),
       submissions: (raw.submissions || []).map((s) => new GradingSubmission(s))
@@ -272,9 +300,32 @@ export class VaultRepository {
     }
   }
 
-  async checkCloudStatus() {
+  async register(email, password, displayName) {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "register", email, password, displayName })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || "Registration failed");
+    return new UserAccount({ ...json.user, token: json.token });
+  }
+
+  async login(email, password) {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "login", email, password })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || "Sign in failed");
+    return new UserAccount({ ...json.user, token: json.token });
+  }
+
+  async checkCloudStatus(token = "") {
     try {
-      const res = await fetch("/api/vault", { method: "GET" });
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch("/api/vault", { method: "GET", headers });
       if (!res.ok) return { configured: false };
       return await res.json();
     } catch {
@@ -282,21 +333,31 @@ export class VaultRepository {
     }
   }
 
-  async pushToCloud(vaultId, state) {
+  async pushToCloud(vaultId, state, token = "") {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    // Strip auth token from stored vault payload for clean separation
+    const payload = { ...state, account: undefined };
     const res = await fetch("/api/vault", {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ vaultId, data: state })
+      headers,
+      body: JSON.stringify({ vaultId, data: payload })
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || "Cloud sync failed");
     return json;
   }
 
-  async pullFromCloud(vaultId) {
-    const res = await fetch(`/api/vault?vaultId=${encodeURIComponent(vaultId)}`, { method: "GET" });
+  async pullFromCloud(vaultId, token = "") {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const url = token ? "/api/vault" : `/api/vault?vaultId=${encodeURIComponent(vaultId)}`;
+    const res = await fetch(url, { method: "GET", headers });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Cloud fetch failed");
+    if (!res.ok) {
+      const err = new Error(json.error || "Cloud fetch failed");
+      err.status = res.status;
+      throw err;
+    }
     return json;
   }
 }

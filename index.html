@@ -911,46 +911,77 @@
     </div>
   </div>
 
-  <!-- Privacy Lock Modal -->
+  <!-- Account & Vault Settings Modal -->
   <div id="modal-privacy" class="hidden fixed inset-0 z-50 bg-black/45 apple-glass flex items-center justify-center p-3">
-    <div class="w-full max-w-sm rounded-[26px] bg-[var(--card)] border border-[var(--border)] shadow-2xl p-5 space-y-4">
+    <div class="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-[26px] bg-[var(--card)] border border-[var(--border)] shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold">Private Vault Security</h2>
-        <button type="button" data-close="modal-privacy" class="text-xs px-2.5 py-1 rounded-lg bg-[var(--secondary)]">Close</button>
+        <h2 class="text-base font-bold">Account &amp; Vault</h2>
+        <button type="button" data-close="modal-privacy" class="text-xs px-2.5 py-1 rounded-full bg-[var(--secondary)]">Close</button>
       </div>
-      <p class="text-xs text-[var(--muted-foreground)]">Set an optional 4-digit passcode to blur/lock your vault values on shared screens, or reset demo data.</p>
-      <div class="space-y-3 text-xs">
-        <label class="block space-y-1">
-          <span class="text-[var(--muted-foreground)]">4-Digit Vault PIN</span>
-          <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 1510" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] tracking-widest tabular" />
-        </label>
-        <div class="flex flex-wrap gap-2">
-          <button id="btn-set-pin" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Save PIN</button>
-          <button id="btn-lock-now" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--secondary)] font-semibold">Lock Now</button>
-          <button id="btn-clear-pin" type="button" class="px-3 py-2 rounded-lg border border-[var(--border)]">Remove PIN</button>
+
+      <!-- Multi-User Account Section -->
+      <div class="p-3.5 rounded-[18px] bg-[var(--background)] border border-[var(--border)] space-y-3 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold">PokéVault Account</span>
+          <span id="cloud-status-badge" class="font-semibold text-[var(--muted-foreground)]">Checking…</span>
+        </div>
+
+        <!-- Signed-Out Auth Form -->
+        <div id="auth-logged-out" class="space-y-2.5">
+          <div class="inline-flex w-full rounded-full p-0.5 bg-[var(--content)] border border-[var(--border)]">
+            <button id="auth-tab-login" type="button" class="flex-1 py-1 rounded-full font-semibold bg-[var(--card)] text-[var(--foreground)] shadow-sm transition">Sign In</button>
+            <button id="auth-tab-register" type="button" class="flex-1 py-1 rounded-full font-semibold text-[var(--muted-foreground)] transition">Create Account</button>
+          </div>
+          <input id="auth-name" type="text" placeholder="Display name (e.g. Ash)" class="hidden w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]" />
+          <input id="auth-email" type="email" placeholder="Email address" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]" />
+          <input id="auth-password" type="password" placeholder="Password (6+ characters)" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]" />
+          <p id="auth-error" class="hidden text-[var(--error)] font-medium"></p>
+          <button id="btn-auth-submit" type="button" class="w-full py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition">Sign In</button>
+        </div>
+
+        <!-- Signed-In Profile View -->
+        <div id="auth-logged-in" class="hidden space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <div id="auth-avatar" class="w-9 h-9 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold shrink-0">U</div>
+            <div class="min-w-0 flex-1">
+              <div id="auth-user-name" class="font-bold truncate">User</div>
+              <div id="auth-user-email" class="text-[var(--muted-foreground)] truncate">user@example.com</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-cloud-push" type="button" class="px-3 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Sync Now</button>
+            <button id="btn-cloud-pull" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold">Pull Cloud</button>
+            <button id="btn-auth-logout" type="button" class="px-3 py-1.5 rounded-full border border-[var(--border)] text-[var(--error)] font-semibold ml-auto">Sign Out</button>
+          </div>
         </div>
       </div>
+
+      <!-- Optional 4-Digit PIN -->
+      <div class="pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
+        <label class="block space-y-1">
+          <span class="text-[var(--muted-foreground)] font-medium">4-Digit Screen Lock PIN (optional)</span>
+          <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 1510" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] tracking-widest tabular" />
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-set-pin" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold">Save PIN</button>
+          <button id="btn-lock-now" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold">Lock Now</button>
+          <button id="btn-clear-pin" type="button" class="px-3 py-1.5 rounded-full border border-[var(--border)]">Remove</button>
+        </div>
+      </div>
+
+      <!-- PSA API Token -->
       <div class="pt-3 border-t border-[var(--border)] space-y-2 text-xs">
         <label class="block space-y-1">
           <span class="text-[var(--muted-foreground)] font-medium">PSA Public API Bearer Token (optional)</span>
-          <input id="psa-token-input" type="password" placeholder="Paste PSA Public API token for live cert checks" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono" />
+          <input id="psa-token-input" type="password" placeholder="Paste PSA Public API token for live cert checks" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] font-mono" />
         </label>
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[var(--muted-foreground)]">Blank uses built-in demo cert registry.</span>
-          <button id="btn-save-psa-token" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] font-semibold shrink-0">Save Token</button>
+          <span class="text-[var(--muted-foreground)]">Blank uses demo cert registry.</span>
+          <button id="btn-save-psa-token" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold shrink-0">Save Token</button>
         </div>
       </div>
-      <div class="pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[var(--muted-foreground)] font-medium">Cloud Database Sync (Postgres)</span>
-          <span id="cloud-status-badge" class="font-semibold text-[var(--muted-foreground)]">Local Only</span>
-        </div>
-        <input id="cloud-sync-id" type="text" placeholder="Enter private Vault Sync ID (4+ chars)" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono" />
-        <div class="flex flex-wrap gap-2">
-          <button id="btn-cloud-push" type="button" class="px-3 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Push to Cloud</button>
-          <button id="btn-cloud-pull" type="button" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] font-semibold">Pull from Cloud</button>
-        </div>
-      </div>
+
+      <!-- Data & Backups -->
       <div class="pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
         <div class="text-[var(--muted-foreground)] font-medium">Vault Data &amp; Backups</div>
         <div class="flex flex-wrap gap-2">
@@ -3695,39 +3726,112 @@
         ["roi-raw", "roi-fee", "roi-g9", "roi-g10"].forEach((id) => $(id).addEventListener("input", renderRoiOutput));
         ["event-search", "event-type", "event-company"].forEach((id) => $(id).addEventListener("input", renderEventsGrid));
 
-        // Privacy Lock & Cloud DB Sync
+        // Account, Auth & Cloud DB Sync
+        let authMode = "login";
+        function renderAuthSection() {
+          const authed = state.account?.isAuthenticated();
+          $("auth-logged-out").classList.toggle("hidden", authed);
+          $("auth-logged-in").classList.toggle("hidden", !authed);
+          $("auth-error").classList.add("hidden");
+          if (authed) {
+            $("auth-avatar").textContent = state.account.initials();
+            $("auth-user-name").textContent = state.account.displayName || "Collector";
+            $("auth-user-email").textContent = state.account.email;
+          } else {
+            const isReg = authMode === "register";
+            $("auth-tab-login").className = `flex-1 py-1 rounded-full font-semibold transition ${!isReg ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm" : "text-[var(--muted-foreground)]"}`;
+            $("auth-tab-register").className = `flex-1 py-1 rounded-full font-semibold transition ${isReg ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm" : "text-[var(--muted-foreground)]"}`;
+            $("auth-name").classList.toggle("hidden", !isReg);
+            $("btn-auth-submit").textContent = isReg ? "Create Account & Sync" : "Sign In";
+          }
+        }
+
+        $("auth-tab-login").addEventListener("click", () => { authMode = "login"; renderAuthSection(); });
+        $("auth-tab-register").addEventListener("click", () => { authMode = "register"; renderAuthSection(); });
+
+        $("btn-auth-submit").addEventListener("click", async () => {
+          const email = $("auth-email").value.trim();
+          const password = $("auth-password").value;
+          const displayName = $("auth-name").value.trim();
+          const errEl = $("auth-error");
+          errEl.classList.add("hidden");
+          $("btn-auth-submit").disabled = true;
+          try {
+            const acct = authMode === "register"
+              ? await repo.register(email, password, displayName)
+              : await repo.login(email, password);
+            cloudConfigured = true;
+            if (authMode === "register") {
+              // New account starts with current or fresh vault and pushes to cloud
+              state.account = acct;
+              await repo.pushToCloud("", state, acct.token);
+              toast(`Welcome, ${acct.displayName}! Account created ✓`);
+            } else {
+              // Existing user: pull their isolated cloud vault if it exists
+              try {
+                const cloud = await repo.pullFromCloud("", acct.token);
+                state = repo.hydrate({ ...defaultState(), ...cloud.data, account: acct });
+                toast(`Signed in as ${acct.displayName} — vault synced ✓`);
+              } catch (pullErr) {
+                if (pullErr.status === 404) {
+                  state = repo.hydrate({ ...defaultState(), account: acct });
+                  await repo.pushToCloud("", state, acct.token);
+                  toast(`Signed in as ${acct.displayName} ✓`);
+                } else {
+                  throw pullErr;
+                }
+              }
+            }
+            repo.saveLocal(state);
+            $("auth-password").value = "";
+            renderAuthSection();
+            updateHeader();
+            switchTab(state.activeTab || "collection");
+          } catch (err) {
+            errEl.textContent = err.message || "Authentication failed";
+            errEl.classList.remove("hidden");
+          } finally {
+            $("btn-auth-submit").disabled = false;
+          }
+        });
+
+        $("btn-auth-logout").addEventListener("click", () => {
+          state = repo.hydrate(defaultState());
+          repo.saveLocal(state);
+          renderAuthSection();
+          updateHeader();
+          switchTab("collection");
+          toast("Signed out");
+        });
+
         $("btn-privacy").addEventListener("click", async () => {
           $("pin-input").value = state.pin || "";
           $("psa-token-input").value = state.psaToken || "";
-          $("cloud-sync-id").value = state.cloudSyncId || "";
+          renderAuthSection();
           $("modal-privacy").classList.remove("hidden");
-          const st = await repo.checkCloudStatus();
+          const st = await repo.checkCloudStatus(state.account?.token || "");
           cloudConfigured = Boolean(st.configured);
           const badge = $("cloud-status-badge");
           badge.textContent = cloudConfigured ? "Postgres Connected ✓" : "Local Only (Set DATABASE_URL)";
           badge.className = `font-semibold ${cloudConfigured ? "text-[var(--success)]" : "text-[var(--muted-foreground)]"}`;
         });
         $("btn-cloud-push").addEventListener("click", async () => {
-          const syncId = $("cloud-sync-id").value.trim();
-          if (syncId.length < 4) return toast("Enter a Vault Sync ID (4+ characters)");
-          state.cloudSyncId = syncId;
-          saveState();
+          if (!state.account?.isAuthenticated()) return toast("Sign in first");
           try {
-            const res = await repo.pushToCloud(syncId, state);
+            const res = await repo.pushToCloud("", state, state.account.token);
             if (!res.configured) return toast("DATABASE_URL not set on Vercel yet");
             cloudConfigured = true;
-            toast("Vault pushed to Postgres ✓");
+            toast("Vault synced to Postgres ✓");
           } catch (err) {
-            toast(err.message || "Cloud push failed");
+            toast(err.message || "Cloud sync failed");
           }
         });
         $("btn-cloud-pull").addEventListener("click", async () => {
-          const syncId = $("cloud-sync-id").value.trim();
-          if (syncId.length < 4) return toast("Enter a Vault Sync ID (4+ characters)");
+          if (!state.account?.isAuthenticated()) return toast("Sign in first");
           try {
-            const res = await repo.pullFromCloud(syncId);
+            const res = await repo.pullFromCloud("", state.account.token);
             if (!res.configured) return toast("DATABASE_URL not set on Vercel yet");
-            state = repo.hydrate({ ...defaultState(), ...res.data, cloudSyncId: syncId });
+            state = repo.hydrate({ ...defaultState(), ...res.data, account: state.account });
             repo.saveLocal(state);
             cloudConfigured = true;
             updateHeader();
